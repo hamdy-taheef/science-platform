@@ -25,6 +25,11 @@ export function FileRouter({ children }: { children: React.ReactNode }) {
     return <RouterCtx.Provider value={{ path, navigate }}>{children}</RouterCtx.Provider>;
 }
 
+export function useNavigate() {
+    const { navigate } = useContext(RouterCtx);
+    return navigate;
+}
+
 export function Link({ to, className, children, ...rest }: any) {
     const { navigate } = useContext(RouterCtx);
     return (
