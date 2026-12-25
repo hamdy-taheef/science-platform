@@ -1,0 +1,95 @@
+/* أساسيات الواجهة: نفس ألوان المنصة الأصلية، وأشكال العناصر اللي كانت جاية من مكتبة المنصة */
+:root {
+    --ds-page: #faf7f2;
+    --ds-white: #ffffff;
+    --ds-raised: #ffffff;
+    --ds-ink: #3b2f28;
+    --ds-ink-2: #6b5d54;
+    --ds-ink-3: #8d8177;
+    --ds-ink-4: #b3a89f;
+    --ds-fg5: #c9bfb5;
+    --ds-border: #e9e2d8;
+    --ds-hairline: #f0eae1;
+    --ds-mint: #2e8b74;
+    --ds-teal: #2f7d8c;
+    --ds-red: #c0453b;
+    --ds-gold: #b8862b;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; background: var(--ds-page); }
+
+body {
+    font-family: "Noto Kufi Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    color: var(--ds-ink);
+    -webkit-text-size-adjust: 100%;
+}
+
+#root { min-height: 100vh; }
+
+.file-card {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 18px 16px 40px;
+    background: var(--ds-page);
+    min-height: 100vh;
+}
+
+/* ---- عناوين ونصوص ---- */
+.ui-header { margin: 8px 0 18px; }
+.ui-fact { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--ds-mint); letter-spacing: .2px; }
+.ui-title { margin: 0 0 8px; font-size: 24px; line-height: 34px; font-weight: 700; color: var(--ds-ink); }
+.ui-intro { margin: 0; font-size: 14px; line-height: 23px; color: var(--ds-ink-2); }
+
+.ui-group { margin: 0 0 18px; }
+.ui-group-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--ds-ink-3); }
+.ui-group-label.is-heading { font-size: 15px; color: var(--ds-ink); }
+.ui-caption { margin: 6px 0 0; font-size: 12px; line-height: 19px; color: var(--ds-ink-3); }
+.ui-closing { margin: 26px 0 0; padding-top: 14px; border-top: 1px solid var(--ds-hairline); font-size: 12px; line-height: 19px; color: var(--ds-ink-3); }
+
+/* ---- تنبيه ---- */
+.ui-callout { border-radius: 14px; padding: 12px 14px; background: #fdf6e7; border: 1px solid #f0e2c4; }
+.ui-callout-title { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #7a5a12; }
+.ui-callout-body { font-size: 13px; line-height: 21px; color: #6b5426; }
+
+/* ---- حقول ---- */
+.ui-field { display: block; margin: 0 0 12px; }
+.ui-field-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ds-ink-2); }
+.ui-input {
+    width: 100%; padding: 12px 14px; font: inherit; font-size: 15px; color: var(--ds-ink);
+    background: var(--ds-white); border: 1px solid var(--ds-border); border-radius: 12px; outline: none;
+}
+.ui-input:focus { border-color: var(--ds-mint); box-shadow: 0 0 0 3px rgba(46, 139, 116, .12); }
+
+/* ---- اختيار من صف ---- */
+.ui-choice { margin: 0 0 14px; }
+.ui-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ui-chip {
+    font: inherit; font-size: 13px; font-weight: 600; padding: 9px 14px; cursor: pointer;
+    color: var(--ds-ink-2); background: var(--ds-white); border: 1px solid var(--ds-border); border-radius: 999px;
+}
+.ui-chip.is-on { color: #fff; background: var(--ds-mint); border-color: var(--ds-mint); }
+
+/* ---- أزرار ---- */
+.file-button {
+    font: inherit; font-size: 14px; font-weight: 700; padding: 12px 18px; cursor: pointer;
+    border-radius: 12px; border: 1px solid transparent; background: var(--ds-ink); color: #fff;
+}
+.file-button[data-variant="primary"] { background: var(--ds-ink); color: #fff; }
+.file-button[data-variant="secondary"] { background: #f1ece4; color: var(--ds-ink); }
+.file-button[data-variant="ghost"] { background: transparent; color: var(--ds-ink-2); border-color: var(--ds-border); }
+.file-button.is-compact { padding: 9px 13px; font-size: 13px; }
+
+/* ---- لينكات ---- */
+.ui-textlink { color: var(--ds-mint); font-weight: 700; text-decoration: none; }
+.ui-textlink:hover { text-decoration: underline; }
+
+/* ---- شريط التنقل ---- */
+.pl-nav { display: flex; gap: 4px; padding: 6px; margin: 0 0 18px; background: var(--ds-white); border: 1px solid var(--ds-hairline); border-radius: 14px; }
+.pl-nav a {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 6px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    color: var(--ds-ink-3); text-decoration: none;
+}
+.pl-nav a.is-active { color: var(--ds-ink); background: #f3efe8; }
