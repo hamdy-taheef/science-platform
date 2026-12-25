@@ -16,8 +16,10 @@ import {
     TextField,
     TextLink,
     useLocalState,
+    useNavigate,
 } from '@instinct/files';
 import { LESSONS, type Lesson, type Q } from './data/lessons';
+import { FREE_LESSON_ID, PUBLIC_CODE, checkCode, formatCode, normalizeCode } from './activation';
 import { VIDEOS } from './data/videos';
 import { SOUNDS } from './data/sounds';
 import {
@@ -67,6 +69,8 @@ import { downloadCertificate, shareCertificate, type CertData } from './certific
 type Student = { name: string; phone: string; grade: string; at: string };
 type CustomLesson = { id: string; title: string; unit: string; video: string };
 type State = { student: Student | null; attempts: Attempt[]; custom: CustomLesson[]; sound: boolean };
+type Access = { activated: boolean; trial: boolean; at: string | null; code: string | null };
+const NO_ACCESS: Access = { activated: false, trial: false, at: null, code: null };
 
 const QUIZ_SIZE = 12;
 // كل جولة بتسحب ١٢ سؤال عشوائي من بنك الدرس — البنك كبير والاختبار يفضل ١٠–١٥ سؤال
@@ -242,7 +246,7 @@ function ScoreRing({ pct, size = 132 }: { pct: number; size?: number }) {
 
 /* ---------- التسجيل ---------- */
 
-function Signup({ onDone }: { onDone: (s: Student) => void }) {
+function Signup({ onDone, trial }: { onDone: (s: Student) => void; trial?: boolean }) {
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [grade, setGrade] = useState(GRADES[0]);
@@ -256,6 +260,11 @@ function Signup({ onDone }: { onDone: (s: Student) => void }) {
                 fact="التسجيل في دقيقة"
                 intro="اكتب اسمك ورقم تليفونك واختار صفك. رقم التليفون هو حسابك، مفيش باسورد تتعب فيه."
             />
+            {trial ? (
+                <Callout title="الدرس الأول مفتوح مجانًا" tone="note">
+                    سجّل اسمك ورقمك وابدأ درس «أنواع التفاعلات الكيميائية» كامل — فيديو وملخص واختبار — من غير كود. باقي الدروس بتفتح بكود التفعيل.
+                </Callout>
+            ) : null}
             <Group label="بيانات الطالب" heading>
                 <div className="pl-form">
                     <TextField label="اسم الطالب" value={name} onChange={setName} />
@@ -299,6 +308,7 @@ function Signup({ onDone }: { onDone: (s: Student) => void }) {
                             <li>أسماء الطلبة في تقرير ولي الأمر ولوحة المدرس تجريبية؛ اللي بيسجل بنفسه هو الحقيقي.</li>
                             <li>الإرسال على واتساب بيفتح واتساب برسالة أو صورة جاهزة، مش بيبعت لوحده.</li>
                             <li>مفيش سيرفر ولا حسابات: البيانات على الجهاز ده بس.</li>
+                            <li>التفعيل بكود واحد في المرحلة التجريبية: HMDY-FREE-2026 بيفتح كل الدروس، من غير دفع.</li>
                         </ul>
                     </div>
                 </div>
@@ -307,7 +317,141 @@ function Signup({ onDone }: { onDone: (s: Student) => void }) {
     );
 }
 
-function StudentHome({ state, setState }: { state: State; setState: (s: State) => void }) {
+/* ---------- تفعيل الحساب بكود ---------- */
+
+function ActivationGate({ access, setAccess }: { access: Access; setAccess: (a: Access) => void }) {
+    const navigate = useNavigate();
+    const [code, setCode] = useState('');
+    const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+    const norm = normalizeCode(code);
+
+    if (access.activated) {
+        return (
+            <div className="pl-screen pl-activate">
+                <Header
+                    title="المنصة اتفعّلت"
+                    fact="تمام"
+                    intro="كل الدروس التسعة فتحت على الجهاز ده، ومش هيتطلب منك الكود تاني."
+                />
+                <Group label="اللي فتح معاك" heading>
+                    <ul className="pl-points">
+                        <li>٩ دروس كاملة — فيديو الشرح وملخص صفحة لكل درس.</li>
+                        <li>٣٤٣ سؤال بتصحيح فوري وسبب لكل إجابة، وأضعف موضوع في كل درس.</li>
+                        <li>شهادة لكل درس، تطبعها أو تبعتها لولي أمرك على واتساب.</li>
+                        <li>تقرير ولي الأمر الأسبوعي ورسالة الواتساب الجاهزة.</li>
+                    </ul>
+                </Group>
+                <Group label="يلا نبدأ" heading>
+                    <div className="pl-form">
+                        <FileButton onClick={() => navigate('/')}>ادخل على دروسك</FileButton>
+                        <Caption>
+                            {access.code ? `الكود ${access.code} — ` : ''}
+                            {access.at ? `اتفعّل يوم ${arDate(access.at)}. ` : ''}
+                            متسجل على الجهاز ده. لو غيّرت الموبايل أو مسحت بيانات المتصفح، اكتب الكود تاني.
+                        </Caption>
+                    </div>
+                </Group>
+            </div>
+        );
+    }
+
+    const submit = () => {
+        const res = checkCode(norm);
+        if (res === 'short') {
+            setMsg({ tone: 'bad', text: 'الكود مش كامل — اكتبه زي ما هو في وصف الفيديوهات: HMDY-FREE-2026' });
+            return;
+        }
+        if (res === 'wrong') {
+            setMsg({ tone: 'bad', text: 'الكود مش صح. كود المرحلة التجريبية هو HMDY-FREE-2026 — اكتبه زي ما هو.' });
+            return;
+        }
+        setAccess({ ...access, activated: true, at: new Date().toISOString(), code: formatCode(norm) });
+        navigate('/activate');
+    };
+
+    return (
+        <div className="pl-screen pl-activate">
+            <Header
+                title="منصة العلوم — الصف الثالث الإعدادي"
+                fact="المرحلة التجريبية"
+                intro="٩ دروس · ٣٤٣ سؤال بتصحيح فوري وسبب لكل إجابة · ملخص صفحة لكل درس · شهادة تطبعها أو تبعتها لولي أمرك."
+            />
+
+            <Group label="عندك كود تفعيل؟" heading>
+                <div className="pl-form">
+                    <TextField
+                        label="كود التفعيل"
+                        value={code}
+                        onChange={(v: string) => { setCode(v); setMsg(null); }}
+                        placeholder={PUBLIC_CODE}
+                        dir="ltr"
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter') submit(); }}
+                    />
+                    {msg ? <p className="pl-error" role="status">{msg.text}</p> : null}
+                    <FileButton onClick={submit}>فعّل المنصة</FileButton>
+                    <div className="pl-code-hint">
+                        <bdi dir="ltr">{PUBLIC_CODE}</bdi>
+                        <CopyButton text={PUBLIC_CODE} label="انسخ الكود" />
+                    </div>
+                    <Caption>
+                        المرحلة التجريبية مجانية — الكود موجود في وصف الفيديوهات وعلى الصفحة. بيتكتب مرة واحدة، وبعدها مش هيتطلب تاني.
+                    </Caption>
+                    {access.trial ? (
+                        <Link className="file-button is-compact" data-variant="ghost" to="/">ارجع للدروس</Link>
+                    ) : null}
+                </div>
+            </Group>
+
+            <Group label="أو جرّب الأول" heading>
+                <div className="pl-form">
+                    <FileButton
+                        variant="secondary"
+                        onClick={() => { setAccess({ ...access, trial: true }); navigate('/'); }}
+                    >
+                        جرّب درس مجاني
+                    </FileButton>
+                    <Caption>
+                        الدرس الأول «أنواع التفاعلات الكيميائية» مفتوح مجانًا: فيديو الشرح والملخص والاختبار كاملين، من غير كود.
+                    </Caption>
+                </div>
+            </Group>
+        </div>
+    );
+}
+
+function LockedNotice({ title }: { title: string }) {
+    const free = LESSONS.find(l => l.id === FREE_LESSON_ID);
+    return (
+        <div className="pl-screen pl-locked">
+            <Header
+                title="الدرس ده مقفول"
+                fact="بكود التفعيل"
+                intro={`درس «${title}» بيفتح بعد ما تفعّل المنصة بكود من أستاذ حمدي.`}
+            />
+            <Group label="عندك كود؟" heading>
+                <div className="pl-form">
+                    <Link className="file-button" data-variant="primary" to="/activate"><LockIcon size={18} /> اكتب كود التفعيل</Link>
+                    <Caption>المرحلة التجريبية مجانية — الكود {PUBLIC_CODE} موجود في وصف الفيديوهات وعلى الصفحة.</Caption>
+                </div>
+            </Group>
+            <Group label="أو جرّب مجانًا" heading>
+                <div className="pl-form">
+                    <Link className="file-button" data-variant="secondary" to={`/quiz/${FREE_LESSON_ID}`}>
+                        ابدأ الدرس الأول مجانًا
+                    </Link>
+                    {free ? (
+                        <Caption>{free.title} · {free.questions.length} سؤال · فيديو الشرح والملخص — من غير كود.</Caption>
+                    ) : null}
+                    <Link className="file-button is-compact" data-variant="ghost" to="/">ارجع للدروس</Link>
+                </div>
+            </Group>
+        </div>
+    );
+}
+
+function StudentHome({ state, setState, unlocked, activated }: { state: State; setState: (s: State) => void; unlocked: (id: string) => boolean; activated: boolean }) {
     const [open, setOpen] = useState<string | null>(null);
     const all = useMemo(
         () => [
@@ -366,6 +510,26 @@ function StudentHome({ state, setState }: { state: State; setState: (s: State) =
                         const pct = best ? Math.round((best.score / best.total) * 100) : null;
                         const isOpen = open === lesson.id;
                         const cert = earnedCertificate(state.attempts, lesson.id);
+                        if (!unlocked(lesson.id)) {
+                            return (
+                                <article className="pl-lesson is-locked" key={lesson.id}>
+                                    <div className="pl-lesson-head">
+                                        <IconTile tone="lilac"><LockIcon size={20} /></IconTile>
+                                        <div className="pl-lesson-titlewrap">
+                                            <p className="pl-lesson-unit">{lesson.unit}</p>
+                                            <h3 className="pl-lesson-title">{lesson.title}</h3>
+                                        </div>
+                                        <Chip>مقفول</Chip>
+                                    </div>
+                                    <p className="pl-lesson-meta">
+                                        {lesson.count ? `${lesson.count} سؤال · فيديو الشرح · ملخص الدرس` : 'درس جديد'} — بيفتح بكود التفعيل
+                                    </p>
+                                    <div className="pl-lesson-actions">
+                                        <Link className="pl-btn is-primary" to="/activate"><LockIcon size={18} /> فعّل بكود</Link>
+                                    </div>
+                                </article>
+                            );
+                        }
                         return (
                             <article className="pl-lesson" key={lesson.id}>
                                 <div className="pl-lesson-head">
@@ -381,6 +545,7 @@ function StudentHome({ state, setState }: { state: State; setState: (s: State) =
                                         : <Chip tone={pct >= 70 ? 'ok' : pct >= 50 ? 'warn' : 'bad'}>{best!.score} من {best!.total}</Chip>}
                                 </div>
                                 <p className="pl-lesson-meta">
+                                    {lesson.id === FREE_LESSON_ID && !activated ? 'مفتوح مجانًا · ' : ''}
                                     {lesson.count
                                         ? `${lesson.count} سؤال · ${(VIDEOS[lesson.id] ?? []).length ? 'فيديو الشرح' : 'فيديو قريب'} · ${lesson.count * 10 + 20} XP`
                                         : 'درس جديد · الأسئلة هتتضاف'}
@@ -503,7 +668,7 @@ function StudentHome({ state, setState }: { state: State; setState: (s: State) =
 
 /* ---------- الاختبار ---------- */
 
-function Quiz({ state, setState, lessonId }: { state: State; setState: (s: State) => void; lessonId: string }) {
+function Quiz({ state, setState, lessonId, unlocked }: { state: State; setState: (s: State) => void; lessonId: string; unlocked: boolean }) {
     const lesson: Lesson | undefined = LESSONS.find(l => l.id === lessonId);
     const [idx, setIdx] = useState(0);
     const [picks, setPicks] = useState<(number | null)[]>([]);
@@ -522,6 +687,8 @@ function Quiz({ state, setState, lessonId }: { state: State; setState: (s: State
             </div>
         );
     }
+
+    if (!unlocked) return <LockedNotice title={lesson.title} />;
 
     const total = qs.length;
     const pick = picks[idx] ?? null;
@@ -1097,8 +1264,12 @@ function TeacherPage({ state, setState }: { state: State; setState: (s: State) =
 
 export function App() {
     const [state, setState] = useLocalState<State>('pl.state.v2', EMPTY);
+    const [access, setAccess] = useLocalState<Access>('pl.access.v1', NO_ACCESS);
     const value = state ?? EMPTY;
+    const acc = access ?? NO_ACCESS;
     const set = (next: State) => setState(next);
+    // الدرس الأول مفتوح مجانًا، والباقي بيفتح بكود التفعيل
+    const unlocked = (id: string) => acc.activated || id === FREE_LESSON_ID;
 
     return (
         <FileCard lang="ar" dir="rtl">
@@ -1110,19 +1281,24 @@ export function App() {
             <Routes>
                 <Route
                     path="/"
-                    element={value.student
-                        ? <StudentHome state={value} setState={set} />
-                        : <Signup onDone={student => set({ ...value, student })} />}
+                    element={
+                        !acc.activated && !acc.trial
+                            ? <ActivationGate access={acc} setAccess={setAccess} />
+                            : value.student
+                                ? <StudentHome state={value} setState={set} unlocked={unlocked} activated={acc.activated} />
+                                : <Signup onDone={student => set({ ...value, student })} trial={!acc.activated} />
+                    }
                 />
-                <Route path="/student" element={<StudentHome state={value.student ? value : DEMO_VIEWER} setState={set} />} />
+                <Route path="/activate" element={<ActivationGate access={acc} setAccess={setAccess} />} />
+                <Route path="/student" element={<StudentHome state={value.student ? value : DEMO_VIEWER} setState={set} unlocked={unlocked} activated={acc.activated} />} />
                 {LESSONS.map(l => (
-                    <Route key={l.id} path={`/quiz/${l.id}`} element={<Quiz state={value} setState={set} lessonId={l.id} />} />
+                    <Route key={l.id} path={`/quiz/${l.id}`} element={<Quiz state={value} setState={set} lessonId={l.id} unlocked={unlocked(l.id)} />} />
                 ))}
                 <Route path="/certificate" element={<CertificatePage state={value.student ? value : DEMO_VIEWER} />} />
                 <Route path="/parent" element={<ParentPage state={value} />} />
                 <Route path="/teacher" element={<TeacherPage state={value} setState={set} />} />
             </Routes>
-            <Closing>نسخة تجريبية للعرض — البيانات على الجهاز ده بس، ومفيش حسابات ولا دفع ولا سيرفر.</Closing>
+            <Closing>المرحلة التجريبية مجانية — كود التفعيل {PUBLIC_CODE} موجود في وصف الفيديوهات وعلى الصفحة. البيانات على الجهاز ده بس.</Closing>
         </FileCard>
     );
 }

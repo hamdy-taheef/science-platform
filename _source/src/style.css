@@ -442,3 +442,38 @@ body { background: var(--ds-page); }
 @media (min-width: 760px) {
     .pl-real { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- التفعيل بكود ---------- */
+.pl-activate .ui-input {
+    text-align: center;
+    letter-spacing: .16em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 17px;
+    font-weight: 600;
+    text-transform: uppercase;
+    padding-inline: 10px;
+}
+.pl-activate .ui-input::placeholder { letter-spacing: .16em; color: var(--ds-ink-3); font-weight: 500; }
+.pl-activate .ui-field { margin-bottom: 10px; }
+.pl-lesson.is-locked { background: #fbf9f5; border-style: dashed; }
+.pl-lesson.is-locked .pl-lesson-title { color: var(--ds-ink-2); }
+.pl-lesson.is-locked .pl-lesson-actions { margin-top: 2px; }
+.pl-code-hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 2px 0 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f1f7f4;
+    border: 1px dashed rgba(46, 139, 116, .45);
+}
+.pl-code-hint bdi {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    color: var(--ds-ink);
+}
+.pl-code-hint .file-button { flex: 0 0 auto; }
