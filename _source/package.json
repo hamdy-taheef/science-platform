@@ -1,7 +1,7 @@
 {
   "name": "science-platform",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.2.0",
   "scripts": {
     "build": "esbuild src/main.tsx --bundle --minify --format=iife --jsx=automatic --outfile=../assets/app.js --define:process.env.NODE_ENV='\"production\"'"
   },
