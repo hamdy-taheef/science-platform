@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     Callout,
     Caption,
@@ -20,6 +20,7 @@ import {
 } from '@instinct/files';
 import { LESSONS, type Lesson, type Q } from './data/lessons';
 import { FREE_LESSON_ID, PUBLIC_CODE, checkCode, formatCode, normalizeCode } from './activation';
+import { flush, track } from './analytics';
 import { VIDEOS } from './data/videos';
 import { SOUNDS } from './data/sounds';
 import {
@@ -309,6 +310,7 @@ function Signup({ onDone, trial }: { onDone: (s: Student) => void; trial?: boole
                             <li>الإرسال على واتساب بيفتح واتساب برسالة أو صورة جاهزة، مش بيبعت لوحده.</li>
                             <li>مفيش سيرفر ولا حسابات: البيانات على الجهاز ده بس.</li>
                             <li>التفعيل بكود واحد في المرحلة التجريبية: HMDY-FREE-2026 بيفتح كل الدروس، من غير دفع.</li>
+                            <li>إحصائيات مجهولة لأستاذ حمدي: فتح المنصة، فتح درس، تفعيل، اختبار — من غير أي بيانات شخصية إلا لو كتبت اسمك ورقمك بنفسك.</li>
                         </ul>
                     </div>
                 </div>
@@ -323,6 +325,9 @@ function ActivationGate({ access, setAccess }: { access: Access; setAccess: (a: 
     const navigate = useNavigate();
     const [code, setCode] = useState('');
     const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+    const [name, setName] = useState('');
+    const [phone, setPhone] = useState('');
+    const [sent, setSent] = useState(false);
     const norm = normalizeCode(code);
 
     if (access.activated) {
@@ -341,6 +346,30 @@ function ActivationGate({ access, setAccess }: { access: Access; setAccess: (a: 
                         <li>تقرير ولي الأمر الأسبوعي ورسالة الواتساب الجاهزة.</li>
                     </ul>
                 </Group>
+                <Group label="تحب أستاذ حمدي يعرف إنك فعّلت؟" heading>
+                    {sent ? (
+                        <Callout title="تم" tone="note">
+                            شكراً يا {name.trim() || 'بطل'} — البيانات وصلت. تقدر تكمل عادي.
+                        </Callout>
+                    ) : (
+                        <div className="pl-form">
+                            <TextField label="اسم الطالب (اختياري)" value={name} onChange={setName} />
+                            <TextField label="رقم الموبايل (اختياري)" value={phone} onChange={setPhone} />
+                            <div className="pl-row-actions">
+                                <FileButton
+                                    onClick={() => {
+                                        track('student_info', { name: name.trim(), phone: phone.trim() });
+                                        setSent(true);
+                                    }}
+                                >
+                                    ابعت
+                                </FileButton>
+                                <FileButton variant="ghost" compact onClick={() => setSent(true)}>تخطي</FileButton>
+                            </div>
+                            <Caption>اختياري خالص — لو كتبتهم بيوصلوا لأستاذ حمدي مع إحصائيات المنصة. تقدر تعدي وتكمل من غيرهم.</Caption>
+                        </div>
+                    )}
+                </Group>
                 <Group label="يلا نبدأ" heading>
                     <div className="pl-form">
                         <FileButton onClick={() => navigate('/')}>ادخل على دروسك</FileButton>
@@ -357,6 +386,7 @@ function ActivationGate({ access, setAccess }: { access: Access; setAccess: (a: 
 
     const submit = () => {
         const res = checkCode(norm);
+        if (res !== 'ok') track('activate_fail', { meta: res });
         if (res === 'short') {
             setMsg({ tone: 'bad', text: 'الكود مش كامل — اكتبه زي ما هو في وصف الفيديوهات: HMDY-FREE-2026' });
             return;
@@ -366,6 +396,7 @@ function ActivationGate({ access, setAccess }: { access: Access; setAccess: (a: 
             return;
         }
         setAccess({ ...access, activated: true, at: new Date().toISOString(), code: formatCode(norm) });
+        track('activate_ok');
         navigate('/activate');
     };
 
@@ -408,7 +439,7 @@ function ActivationGate({ access, setAccess }: { access: Access; setAccess: (a: 
                 <div className="pl-form">
                     <FileButton
                         variant="secondary"
-                        onClick={() => { setAccess({ ...access, trial: true }); navigate('/'); }}
+                        onClick={() => { setAccess({ ...access, trial: true }); track('trial_start'); navigate('/'); }}
                     >
                         جرّب درس مجاني
                     </FileButton>
@@ -557,7 +588,14 @@ function StudentHome({ state, setState, unlocked, activated }: { state: State; s
                                     </div>
                                 ) : null}
                                 <div className="pl-lesson-actions">
-                                    <button type="button" className="pl-btn is-ghost" onClick={() => setOpen(isOpen ? null : lesson.id)}>
+                                    <button
+                                        type="button"
+                                        className="pl-btn is-ghost"
+                                        onClick={() => {
+                                            if (!isOpen) track('lesson_open', { lesson: lesson.id });
+                                            setOpen(isOpen ? null : lesson.id);
+                                        }}
+                                    >
                                         <PlayIcon size={18} /> {isOpen ? 'اقفل' : 'الفيديو والملخص'}
                                     </button>
                                     {lesson.count ? (
@@ -586,6 +624,7 @@ function StudentHome({ state, setState, unlocked, activated }: { state: State; s
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             aria-label={`اتفرج على ${vid.note ?? 'فيديو الشرح'} — ${lesson.title}`}
+                                                            onClick={() => track('lesson_read', { lesson: lesson.id })}
                                                         >
                                                             <img
                                                                 className="pl-video-thumb"
@@ -676,6 +715,16 @@ function Quiz({ state, setState, lessonId, unlocked }: { state: State; setState:
     const [levelUp, setLevelUp] = useState<number | null>(null);
     const [qs, setQs] = useState<Q[]>(() => sampleQuiz(lesson ? lesson.questions : []));
     const play = useSound(state.sound);
+
+    useEffect(() => {
+        track('quiz_start', { lesson: lessonId });
+    }, [lessonId]);
+
+    useEffect(() => {
+        if (!done) return;
+        const score = qs.reduce((sum, q, i) => sum + (picks[i] === q.correct ? 1 : 0), 0);
+        track('lesson_done', { lesson: lessonId, score, total: qs.length });
+    }, [done]);
 
     if (!lesson) {
         return (
@@ -1270,6 +1319,12 @@ export function App() {
     const set = (next: State) => setState(next);
     // الدرس الأول مفتوح مجانًا، والباقي بيفتح بكود التفعيل
     const unlocked = (id: string) => acc.activated || id === FREE_LESSON_ID;
+
+    // إحصائية فتح المنصة مرة واحدة في كل تحميل
+    useEffect(() => {
+        void flush();
+        track('open');
+    }, []);
 
     return (
         <FileCard lang="ar" dir="rtl">
